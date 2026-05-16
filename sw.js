@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meshikiroku-v1';
+const CACHE_NAME = 'meshikiroku-v2';
 const ASSETS = [
   './',
   './index.html',
