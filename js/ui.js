@@ -108,22 +108,30 @@ const UI = (() => {
   async function _syncWidget(cal, goal, p, pGoal, f, fGoal, c, cGoal) {
     try {
       let blobId = await DB.getSetting('widgetBlobId');
-      const data = { cal, goal, p, pGoal, f, fGoal, c, cGoal, updated: new Date().toISOString() };
-      if(!blobId) {
-        const res = await fetch('https://jsonblob.com/api/jsonBlob', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(data)
+      const payload = {
+        name: "meshikiroku_widget",
+        data: { cal, goal, p, pGoal, f, fGoal, c, cGoal, updated: new Date().toISOString() }
+      };
+      
+      if(!blobId || blobId.includes('-')) {
+        // jsonblob format has hyphens, restful-api doesn't (it's a hex string)
+        const res = await fetch('https://api.restful-api.dev/objects', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
         });
-        const loc = res.headers.get('Location');
-        if(loc) { blobId = loc.split('/').pop(); await DB.setSetting('widgetBlobId', blobId); }
+        const json = await res.json();
+        if(json.id) { blobId = json.id; await DB.setSetting('widgetBlobId', blobId); }
       } else {
-        await fetch(`https://jsonblob.com/api/jsonBlob/${blobId}`, {
-          method: 'PUT', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(data)
+        const res = await fetch(`https://api.restful-api.dev/objects/${blobId}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
         });
+        if(!res.ok) {
+           await DB.setSetting('widgetBlobId', null);
+        }
       }
       const urlInput = document.getElementById('setting-widget-url');
-      if(urlInput && blobId) urlInput.value = `https://jsonblob.com/api/jsonBlob/${blobId}`;
+      if(urlInput && blobId) urlInput.value = `https://api.restful-api.dev/objects/${blobId}`;
     } catch(e) { console.error('Widget sync failed', e); }
   }
 
@@ -255,7 +263,7 @@ const UI = (() => {
     const scc=document.getElementById('setting-carbs');if(scc)scc.value=await DB.getSetting('targetCarbs',250);
     const blobId=await DB.getSetting('widgetBlobId');
     const urlInput=document.getElementById('setting-widget-url');
-    if(urlInput) urlInput.value = blobId ? `https://jsonblob.com/api/jsonBlob/${blobId}` : 'データ作成中...';
+    if(urlInput) urlInput.value = blobId ? `https://api.restful-api.dev/objects/${blobId}` : 'データ作成中...';
     await renderTemplateListSettings();
   }
 
