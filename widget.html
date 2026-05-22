@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0d0d14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>飯記録 ウィジェット</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+    :root {
+      --bg: #0d0d14;
+      --bg2: #13131e;
+      --card: rgba(28,28,50,0.7);
+      --border: rgba(255,255,255,0.06);
+      --text: #ececf4;
+      --text2: #8e8ea8;
+      --text3: #555570;
+      --accent: #ff7b54;
+      --accent-light: #ffab76;
+      --accent-glow: rgba(255,123,84,0.25);
+      --protein: #4ecdc4;
+      --fat: #ffe66d;
+      --carbs: #7c83ff;
+      --success: #4ecdc4;
+      --danger: #ff6b6b;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* --- メインコンテナ --- */
+    .widget {
+      width: 100%;
+      max-width: 340px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    /* --- 日付ヘッダー --- */
+    .date-header {
+      text-align: center;
+    }
+    .date-header .day {
+      font-size: 0.7rem;
+      color: var(--text2);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+    .date-header .date {
+      font-size: 1.1rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent-light));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* --- 円形プログレスリング --- */
+    .ring-container {
+      position: relative;
+      width: 220px;
+      height: 220px;
+    }
+
+    .ring-svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      filter: drop-shadow(0 0 20px var(--accent-glow));
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: #1c1c32;
+      stroke-width: 12;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: url(#ring-gradient);
+      stroke-width: 12;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .ring-progress.over {
+      stroke: url(#ring-gradient-over);
+    }
+
+    .ring-bg-glow {
+      fill: none;
+      stroke: var(--accent-glow);
+      stroke-width: 18;
+      opacity: 0.3;
+      filter: blur(8px);
+    }
+
+    /* リングの中央テキスト */
+    .ring-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .cal-current {
+      font-size: 2.8rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -2px;
+      color: var(--text);
+    }
+
+    .cal-unit {
+      font-size: 0.7rem;
+      color: var(--text2);
+      font-weight: 500;
+      letter-spacing: 1px;
+    }
+
+    .cal-divider {
+      width: 40px;
+      height: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
+    .cal-target {
+      font-size: 0.85rem;
+      color: var(--text3);
+      font-weight: 500;
+    }
+
+    /* --- 残りカロリー表示 --- */
+    .remaining {
+      text-align: center;
+      padding: 12px 24px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(20px);
+      width: 100%;
+    }
+
+    .remaining-label {
+      font-size: 0.7rem;
+      color: var(--text3);
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .remaining-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+
+    .remaining-value.positive {
+      color: var(--success);
+    }
+
+    .remaining-value.negative {
+      color: var(--danger);
+    }
+
+    .remaining-value .unit {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--text2);
+      margin-left: 2px;
+    }
+
+    .remaining-sub {
+      font-size: 0.65rem;
+      color: var(--text3);
+      margin-top: 2px;
+    }
+
+    /* --- PFCミニバー --- */
+    .pfc-mini {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 14px 18px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(20px);
+    }
+
+    .pfc-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pfc-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      width: 14px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .pfc-label.p { color: var(--protein); }
+    .pfc-label.f { color: var(--fat); }
+    .pfc-label.c { color: var(--carbs); }
+
+    .pfc-bar-bg {
+      flex: 1;
+      height: 6px;
+      background: #1c1c32;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .pfc-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+      min-width: 0;
+    }
+    .pfc-bar-fill.p { background: linear-gradient(90deg, var(--protein), #6ee7de); }
+    .pfc-bar-fill.f { background: linear-gradient(90deg, var(--fat), #fff0a0); }
+    .pfc-bar-fill.c { background: linear-gradient(90deg, var(--carbs), #a0a6ff); }
+
+    .pfc-nums {
+      font-size: 0.7rem;
+      color: var(--text2);
+      font-variant-numeric: tabular-nums;
+      min-width: 60px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* --- フッターリンク --- */
+    .open-app {
+      margin-top: 4px;
+      padding: 10px 28px;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      background: transparent;
+      color: var(--text2);
+      font-size: 0.75rem;
+      font-family: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .open-app:active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      transform: scale(0.95);
+    }
+
+    /* --- アニメーション --- */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .widget > * {
+      animation: fadeIn 0.6s ease both;
+    }
+    .widget > *:nth-child(1) { animation-delay: 0s; }
+    .widget > *:nth-child(2) { animation-delay: 0.1s; }
+    .widget > *:nth-child(3) { animation-delay: 0.2s; }
+    .widget > *:nth-child(4) { animation-delay: 0.3s; }
+    .widget > *:nth-child(5) { animation-delay: 0.4s; }
+
+    /* パルスアニメーション（目標達成時） */
+    @keyframes celebrate {
+      0%, 100% { filter: drop-shadow(0 0 20px var(--accent-glow)); }
+      50% { filter: drop-shadow(0 0 35px rgba(78, 205, 196, 0.5)); }
+    }
+    .ring-svg.achieved {
+      animation: celebrate 2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget">
+    <!-- 日付 -->
+    <div class="date-header">
+      <div class="day" id="w-day"></div>
+      <div class="date" id="w-date"></div>
+    </div>
+
+    <!-- カロリーリング -->
+    <div class="ring-container">
+      <svg class="ring-svg" id="ring-svg" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="ring-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ff7b54"/>
+            <stop offset="100%" stop-color="#ffab76"/>
+          </linearGradient>
+          <linearGradient id="ring-gradient-over" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ff6b6b"/>
+            <stop offset="100%" stop-color="#ff9a76"/>
+          </linearGradient>
+          <linearGradient id="ring-gradient-done" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#4ecdc4"/>
+            <stop offset="100%" stop-color="#6ee7de"/>
+          </linearGradient>
+        </defs>
+        <circle class="ring-bg-glow" cx="60" cy="60" r="50"/>
+        <circle class="ring-track" cx="60" cy="60" r="50"/>
+        <circle class="ring-progress" id="ring-progress" cx="60" cy="60" r="50"
+          stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
+      </svg>
+      <div class="ring-center">
+        <span class="cal-current" id="cal-current">--</span>
+        <span class="cal-unit">kcal</span>
+        <div class="cal-divider"></div>
+        <span class="cal-target" id="cal-target">/ --</span>
+      </div>
+    </div>
+
+    <!-- 残りカロリー -->
+    <div class="remaining">
+      <div class="remaining-label">あと</div>
+      <div class="remaining-value positive" id="remaining-value">
+        -- <span class="unit">kcal</span>
+      </div>
+      <div class="remaining-sub" id="remaining-sub"></div>
+    </div>
+
+    <!-- PFCバー -->
+    <div class="pfc-mini">
+      <div class="pfc-row">
+        <span class="pfc-label p">P</span>
+        <div class="pfc-bar-bg"><div class="pfc-bar-fill p" id="pfc-p" style="width:0%"></div></div>
+        <span class="pfc-nums" id="pfc-p-num">0 / 0g</span>
+      </div>
+      <div class="pfc-row">
+        <span class="pfc-label f">F</span>
+        <div class="pfc-bar-bg"><div class="pfc-bar-fill f" id="pfc-f" style="width:0%"></div></div>
+        <span class="pfc-nums" id="pfc-f-num">0 / 0g</span>
+      </div>
+      <div class="pfc-row">
+        <span class="pfc-label c">C</span>
+        <div class="pfc-bar-bg"><div class="pfc-bar-fill c" id="pfc-c" style="width:0%"></div></div>
+        <span class="pfc-nums" id="pfc-c-num">0 / 0g</span>
+      </div>
+    </div>
+
+    <!-- アプリを開くボタン -->
+    <a href="./index.html" class="open-app">🍚 飯記録を開く</a>
+  </div>
+
+  <script>
+    // === IndexedDB から直接データ読み取り（db.js と同じDB） ===
+    const DB_NAME = 'meshikiroku';
+    const DB_VERSION = 1;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('meals')) {
+            const s = db.createObjectStore('meals', { keyPath: 'id', autoIncrement: true });
+            s.createIndex('date', 'date', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('templates')) db.createObjectStore('templates', { keyPath: 'id', autoIncrement: true });
+          if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function getSetting(db, key, def = null) {
+      return new Promise((res) => {
+        const r = db.transaction('settings', 'readonly').objectStore('settings').get(key);
+        r.onsuccess = () => res(r.result ? r.result.value : def);
+        r.onerror = () => res(def);
+      });
+    }
+
+    function getMealsByDate(db, dateStr) {
+      return new Promise((res, rej) => {
+        const r = db.transaction('meals', 'readonly').objectStore('meals').index('date').getAll(dateStr);
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    }
+
+    // ローカル日付文字列
+    function localDateStr(d) {
+      const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    // 曜日
+    const DAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+    async function render() {
+      const db = await openDB();
+      const now = new Date();
+      const today = localDateStr(now);
+
+      // 日付表示
+      document.getElementById('w-day').textContent = `${DAYS[now.getDay()]}曜日`;
+      document.getElementById('w-date').textContent = `${now.getMonth() + 1}月${now.getDate()}日`;
+
+      // 設定取得
+      const goalCal = parseInt(await getSetting(db, 'goalCalories', 2000)) || 2000;
+      const goalP = parseInt(await getSetting(db, 'goalProtein', 60)) || 60;
+      const goalF = parseInt(await getSetting(db, 'goalFat', 55)) || 55;
+      const goalC = parseInt(await getSetting(db, 'goalCarbs', 250)) || 250;
+
+      // 今日の食事データ
+      const meals = await getMealsByDate(db, today);
+      let totalCal = 0, totalP = 0, totalF = 0, totalC = 0;
+      meals.forEach(m => {
+        totalCal += m.totalCalories || 0;
+        totalP += m.totalProtein || 0;
+        totalF += m.totalFat || 0;
+        totalC += m.totalCarbs || 0;
+      });
+
+      // カロリーリング
+      const circumference = 2 * Math.PI * 50; // r=50
+      const percent = Math.min(totalCal / goalCal, 1);
+      const offset = circumference * (1 - percent);
+      const ring = document.getElementById('ring-progress');
+      const ringSvg = document.getElementById('ring-svg');
+
+      setTimeout(() => {
+        ring.style.strokeDashoffset = offset;
+      }, 100);
+
+      // 目標超過 or 達成の色変更
+      if (totalCal > goalCal) {
+        ring.setAttribute('stroke', 'url(#ring-gradient-over)');
+        ring.classList.add('over');
+      } else if (totalCal >= goalCal * 0.95) {
+        // 95%以上で達成扱い（teal系）
+        ring.setAttribute('stroke', 'url(#ring-gradient-done)');
+        ringSvg.classList.add('achieved');
+      }
+
+      // 中央テキスト
+      document.getElementById('cal-current').textContent = Math.round(totalCal).toLocaleString();
+      document.getElementById('cal-target').textContent = `/ ${goalCal.toLocaleString()}`;
+
+      // 残りカロリー
+      const remaining = goalCal - totalCal;
+      const remEl = document.getElementById('remaining-value');
+      const remSub = document.getElementById('remaining-sub');
+
+      if (remaining > 0) {
+        remEl.className = 'remaining-value positive';
+        remEl.innerHTML = `${Math.round(remaining).toLocaleString()} <span class="unit">kcal</span>`;
+        remSub.textContent = `目標まであと ${Math.round(remaining / goalCal * 100)}%`;
+      } else if (remaining === 0) {
+        remEl.className = 'remaining-value positive';
+        remEl.innerHTML = `🎉 達成！`;
+        remSub.textContent = `目標カロリーぴったりです！`;
+      } else {
+        remEl.className = 'remaining-value negative';
+        remEl.innerHTML = `${Math.round(Math.abs(remaining)).toLocaleString()} <span class="unit">kcal 超過</span>`;
+        remSub.textContent = `目標を ${Math.round(Math.abs(remaining) / goalCal * 100)}% オーバー`;
+      }
+
+      // PFC バー
+      const setPFC = (id, numId, current, goal) => {
+        const pct = Math.min(current / goal * 100, 100);
+        document.getElementById(id).style.width = pct + '%';
+        document.getElementById(numId).textContent = `${Math.round(current)} / ${goal}g`;
+      };
+      setTimeout(() => {
+        setPFC('pfc-p', 'pfc-p-num', totalP, goalP);
+        setPFC('pfc-f', 'pfc-f-num', totalF, goalF);
+        setPFC('pfc-c', 'pfc-c-num', totalC, goalC);
+      }, 200);
+    }
+
+    // 起動
+    render().catch(err => {
+      console.error('Widget error:', err);
+      document.getElementById('cal-current').textContent = '--';
+    });
+  </script>
+</body>
+</html>

@@ -1,7 +1,8 @@
-const CACHE_NAME = 'meshikiroku-v2';
+const CACHE_NAME = 'meshikiroku-v3';
 const ASSETS = [
   './',
   './index.html',
+  './widget.html',
   './css/style.css',
   './js/app.js',
   './js/db.js',
