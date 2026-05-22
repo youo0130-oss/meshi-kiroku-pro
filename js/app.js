@@ -64,6 +64,15 @@
     await DB.setSetting('targetCarbs',parseInt(document.getElementById('setting-carbs')?.value)||250);
     await UI.updateDashboard();await UI.renderWeekCalendar();UI.showToast('設定を保存しました');
   });
+  
+  document.getElementById('copy-widget-url')?.addEventListener('click', () => {
+    const el = document.getElementById('setting-widget-url');
+    if(el && el.value && el.value !== 'データ作成中...') {
+      navigator.clipboard.writeText(el.value).then(() => {
+        UI.showToast('URLをコピーしました');
+      }).catch(() => UI.showToast('コピーに失敗しました', 'error'));
+    }
+  });
 
   // --- テンプレート ---
   document.getElementById('add-template-btn')?.addEventListener('click',()=>document.getElementById('modal-template')?.classList.add('active'));

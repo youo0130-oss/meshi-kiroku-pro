@@ -99,7 +99,34 @@ const UI = (() => {
     const t=document.getElementById('cal-target');if(t)t.textContent=`/ ${target.toLocaleString()}`;
     const tP=await DB.getSetting('targetProtein',60), tF=await DB.getSetting('targetFat',55), tC=await DB.getSetting('targetCarbs',250);
     _pfcBar('p',s.totalProtein,tP); _pfcBar('f',s.totalFat,tF); _pfcBar('c',s.totalCarbs,tC);
+
+    if(dateStr === todayStr()) {
+      _syncWidget(s.totalCalories, target, s.totalProtein, tP, s.totalFat, tF, s.totalCarbs, tC);
+    }
   }
+
+  async function _syncWidget(cal, goal, p, pGoal, f, fGoal, c, cGoal) {
+    try {
+      let blobId = await DB.getSetting('widgetBlobId');
+      const data = { cal, goal, p, pGoal, f, fGoal, c, cGoal, updated: new Date().toISOString() };
+      if(!blobId) {
+        const res = await fetch('https://jsonblob.com/api/jsonBlob', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const loc = res.headers.get('Location');
+        if(loc) { blobId = loc.split('/').pop(); await DB.setSetting('widgetBlobId', blobId); }
+      } else {
+        await fetch(`https://jsonblob.com/api/jsonBlob/${blobId}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(data)
+        });
+      }
+      const urlInput = document.getElementById('setting-widget-url');
+      if(urlInput && blobId) urlInput.value = `https://jsonblob.com/api/jsonBlob/${blobId}`;
+    } catch(e) { console.error('Widget sync failed', e); }
+  }
+
   function _pfcBar(t,cur,tar) {
     const f=document.getElementById(`pfc-fill-${t}`);if(f)f.style.width=Math.min(100,cur/tar*100)+'%';
     const v=document.getElementById(`pfc-value-${t}`);if(v)v.textContent=`${cur}/${tar}g`;
@@ -226,6 +253,9 @@ const UI = (() => {
     const sp=document.getElementById('setting-protein');if(sp)sp.value=await DB.getSetting('targetProtein',60);
     const sf=document.getElementById('setting-fat');if(sf)sf.value=await DB.getSetting('targetFat',55);
     const scc=document.getElementById('setting-carbs');if(scc)scc.value=await DB.getSetting('targetCarbs',250);
+    const blobId=await DB.getSetting('widgetBlobId');
+    const urlInput=document.getElementById('setting-widget-url');
+    if(urlInput) urlInput.value = blobId ? `https://jsonblob.com/api/jsonBlob/${blobId}` : 'データ作成中...';
     await renderTemplateListSettings();
   }
 

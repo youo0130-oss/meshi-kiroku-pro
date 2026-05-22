@@ -186,6 +186,17 @@
         </div>
 
         <div class="settings-group">
+          <div class="settings-group-title">ウィジェット同期 (KWGT用)</div>
+          <div class="setting-item">
+            <p style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:12px;">Androidアプリ「KWGT」でカロリーを表示するためのデータURLです。食事を記録すると自動でこのURLのデータが更新されます。</p>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="text" class="setting-input" id="setting-widget-url" readonly placeholder="データ作成中..." style="font-size:0.75rem; color:var(--text-muted); padding:8px;">
+              <button class="btn-save" id="copy-widget-url" style="padding:8px 12px; font-size:0.75rem; flex-shrink:0;">コピー</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-group">
           <div class="settings-group-title">テンプレート</div>
           <div class="template-list" id="template-list"></div>
           <button class="btn-add-template" id="add-template-btn">＋ テンプレートを追加</button>
